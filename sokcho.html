@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>속초 맛집 찾기</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:#eef4fb;min-height:100vh}
+
+header{
+  background:linear-gradient(135deg,#0f3460,#1a6b8a,#2196c4,#48b8e0);
+  background-size:300% 300%;
+  animation:gradShift 8s ease infinite;
+  padding:28px 20px 22px;
+  text-align:center;
+  color:#fff;
+  text-shadow:0 2px 8px rgba(0,0,0,0.25);
+}
+@keyframes gradShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+header h1{font-size:1.75rem;font-weight:800;letter-spacing:-0.5px}
+header p{font-size:0.83rem;margin-top:5px;opacity:0.88}
+
+.search-bar{display:flex;gap:8px;margin:16px 14px 0}
+.search-bar input{
+  flex:1;padding:10px 18px;border-radius:50px;
+  border:2px solid #90caf9;font-size:0.9rem;outline:none;
+  background:#fff;color:#1a3a5c;
+}
+.search-bar input:focus{border-color:#1565c0}
+
+.filters{display:flex;gap:8px;padding:13px 14px;overflow-x:auto;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filter-btn{
+  flex-shrink:0;padding:7px 15px;border-radius:50px;border:none;cursor:pointer;
+  font-size:0.78rem;font-weight:700;transition:all 0.2s;
+  background:#dce8f5;color:#1a4f7a;
+}
+.filter-btn.active{color:#fff;transform:scale(1.06);box-shadow:0 3px 12px rgba(21,101,192,0.35)}
+.filter-btn[data-cat="전체"].active{background:linear-gradient(135deg,#1565c0,#0d8bc4)}
+.filter-btn[data-cat="해산물"].active{background:linear-gradient(135deg,#0288d1,#29b6f6)}
+.filter-btn[data-cat="한식"].active{background:linear-gradient(135deg,#1976d2,#42a5f5)}
+.filter-btn[data-cat="분식/시장"].active{background:linear-gradient(135deg,#5c6bc0,#7986cb)}
+.filter-btn[data-cat="브런치"].active{background:linear-gradient(135deg,#00838f,#26c6da)}
+.filter-btn[data-cat="산채/두부"].active{background:linear-gradient(135deg,#2e7d32,#66bb6a)}
+
+.count-bar{padding:0 15px 8px;font-size:0.78rem;color:#5b8db8;font-weight:600}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;padding:0 13px 80px}
+
+.card{
+  background:#fff;border-radius:18px;overflow:hidden;
+  box-shadow:0 3px 14px rgba(21,101,192,0.1);cursor:pointer;
+  transition:transform 0.2s,box-shadow 0.2s;
+  border:1px solid #dce8f5;
+}
+.card:hover{transform:translateY(-4px);box-shadow:0 8px 24px rgba(21,101,192,0.18)}
+
+.card-top{height:5px}
+.cat-해산물 .card-top{background:linear-gradient(90deg,#0288d1,#29b6f6)}
+.cat-한식 .card-top{background:linear-gradient(90deg,#1976d2,#42a5f5)}
+.cat-분식\/시장 .card-top{background:linear-gradient(90deg,#5c6bc0,#9fa8da)}
+.cat-브런치 .card-top{background:linear-gradient(90deg,#00838f,#4dd0e1)}
+.cat-산채\/두부 .card-top{background:linear-gradient(90deg,#2e7d32,#81c784)}
+
+.card-header{padding:11px 12px 8px;display:flex;align-items:flex-start;gap:7px}
+.cat-badge{font-size:0.62rem;font-weight:700;padding:3px 7px;border-radius:50px;color:#fff;flex-shrink:0;margin-top:2px}
+.badge-해산물{background:#0288d1}
+.badge-한식{background:#1976d2}
+.badge-분식\/시장,.badge-분식{background:#5c6bc0}
+.badge-브런치{background:#00838f}
+.badge-산채\/두부{background:#2e7d32}
+
+.card-name{font-size:0.88rem;font-weight:800;color:#0d2a4a;line-height:1.3}
+
+.card-body{padding:0 12px 12px}
+.hours{display:flex;align-items:center;gap:5px;font-size:0.72rem;color:#5b8db8;margin-bottom:6px}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.dot-open{background:#00b0d4}
+.dot-closed{background:#ef5350}
+.rating{font-size:0.75rem;color:#f4a700;font-weight:700;display:flex;align-items:center;gap:3px;margin-bottom:7px}
+.rating span{color:#7aa8cc;font-weight:400}
+.menu-list{display:flex;flex-direction:column;gap:3px}
+.menu-item{display:flex;justify-content:space-between;align-items:center;background:#f0f7ff;border-radius:7px;padding:4px 8px;font-size:0.7rem}
+.menu-name{color:#1a3a5c;font-weight:600}
+.menu-price{color:#0d6fb8;font-weight:700;flex-shrink:0;margin-left:4px}
+
+/* modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(10,30,60,0.5);z-index:100;justify-content:center;align-items:flex-end}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:26px 26px 0 0;width:100%;max-height:83vh;overflow-y:auto;padding:22px 20px 40px;animation:slideUp 0.3s ease}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-handle{width:40px;height:4px;background:#b3d0ee;border-radius:2px;margin:0 auto 16px}
+.modal-name{font-size:1.25rem;font-weight:800;color:#0d2a4a;margin-bottom:3px}
+.modal-section{font-size:0.82rem;font-weight:700;color:#0d6fb8;margin:14px 0 7px;display:flex;align-items:center;gap:5px}
+.modal-hours-list{display:flex;flex-direction:column;gap:4px}
+.modal-hour-row{display:flex;justify-content:space-between;font-size:0.78rem;padding:5px 10px;background:#f0f7ff;border-radius:8px}
+.modal-hour-row .day{color:#5b8db8;font-weight:600}
+.modal-hour-row .time{color:#0d2a4a}
+.modal-menu-list{display:flex;flex-direction:column;gap:6px}
+.modal-menu-item{display:flex;justify-content:space-between;align-items:center;background:#f0f7ff;border-radius:10px;padding:8px 12px;font-size:0.82rem}
+.modal-menu-name{color:#0d2a4a;font-weight:600}
+.modal-menu-price{color:#0d6fb8;font-weight:800}
+.close-btn{
+  width:100%;margin-top:20px;padding:14px;border:none;border-radius:16px;cursor:pointer;
+  font-size:0.95rem;font-weight:700;
+  background:linear-gradient(135deg,#1565c0,#0d8bc4);color:#fff;
+}
+.no-result{grid-column:1/-1;text-align:center;padding:40px 20px;color:#7aa8cc;font-size:0.9rem}
+
+.wave{display:block;width:100%;line-height:0;margin-top:-2px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌊 속초 맛집 탐험</h1>
+  <p>강원특별자치도 속초시 · 점심 뭐 먹지?</p>
+</header>
+<svg class="wave" viewBox="0 0 1440 30" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+  <path d="M0,20 C360,0 1080,40 1440,10 L1440,30 L0,30 Z" fill="#eef4fb"/>
+</svg>
+
+<div class="search-bar">
+  <input type="text" id="searchInput" placeholder="🔍 식당 이름 또는 메뉴 검색..." oninput="renderCards()">
+</div>
+
+<div class="filters">
+  <button class="filter-btn active" data-cat="전체" onclick="setFilter('전체')">🍽️ 전체</button>
+  <button class="filter-btn" data-cat="해산물" onclick="setFilter('해산물')">🦐 해산물</button>
+  <button class="filter-btn" data-cat="한식" onclick="setFilter('한식')">🥘 한식</button>
+  <button class="filter-btn" data-cat="분식/시장" onclick="setFilter('분식/시장')">🦑 분식/시장</button>
+  <button class="filter-btn" data-cat="브런치" onclick="setFilter('브런치')">☕ 브런치</button>
+  <button class="filter-btn" data-cat="산채/두부" onclick="setFilter('산채/두부')">🌿 산채/두부</button>
+</div>
+
+<div class="count-bar" id="countBar"></div>
+<div class="grid" id="grid"></div>
+
+<div class="modal-bg" id="modalBg" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div id="modalContent"></div>
+    <button class="close-btn" onclick="closeModalDirect()">닫기</button>
+  </div>
+</div>
+
+<script>
+const R=[
+  {id:1,name:"봉포머구리집",cat:"해산물",rating:3.8,rc:10424,
+   hours:{월:"10:00~21:00",화:"10:00~21:00",수:"10:00~21:00",목:"10:00~21:00",금:"10:00~21:00",토:"09:30~21:30",일:"09:30~21:30"},
+   addr:"영랑해안길 223",
+   menus:[{n:"모둠 물회",p:"18,000원~"},{n:"오징어 물회",p:"16,000원"},{n:"오징어 순대",p:"10,000원"},{n:"모둠 회",p:"시가"}],
+   desc:"물회와 회로 유명한 속초 대표 해산물 맛집. 리뷰 1만 건 이상의 핫플레이스. 서빙 로봇이 돌아다니는 대형 식당."},
+
+  {id:2,name:"속초생대구",cat:"해산물",rating:4.2,rc:1471,
+   hours:{월:"10:00~19:00",화:"휴무",수:"10:00~19:30",목:"10:00~19:30",금:"10:00~19:30",토:"08:30~19:30",일:"08:30~19:30"},
+   addr:"영랑동 131-19",
+   menus:[{n:"생대구탕 (1인)",p:"20,000원"},{n:"대구지리",p:"20,000원"},{n:"대구찜",p:"시가"}],
+   desc:"신선한 생대구탕 전문점. 현지인과 관광객 모두에게 사랑받는 속초 대표 생선 맛집."},
+
+  {id:3,name:"단천식당 (아바이순대)",cat:"분식/시장",rating:4.0,rc:2261,
+   hours:{월:"08:30~19:00",화:"08:30~19:00",수:"08:30~19:00",목:"08:30~19:00",금:"08:30~19:00",토:"08:30~19:00",일:"08:30~19:00"},
+   addr:"청호동 842",
+   menus:[{n:"아바이 순대국",p:"10,000원"},{n:"오징어 순대",p:"12,000원"},{n:"순대 모둠",p:"15,000원"}],
+   desc:"TV에도 소개된 속초 아바이 순대 명가. 오징어 순대와 순대국이 대표 메뉴."},
+
+  {id:4,name:"속초국밥",cat:"한식",rating:4.9,rc:125,
+   hours:{월:"07:30~15:30",화:"07:30~19:30",수:"07:30~19:30",목:"휴무",금:"07:30~19:30",토:"07:30~19:30",일:"07:30~19:30"},
+   addr:"중앙로 147번길 43-4",
+   menus:[{n:"수육 국밥",p:"9,000원"},{n:"우동 수육",p:"10,000원"},{n:"보쌈",p:"시가"}],
+   desc:"평점 4.9의 숨은 맛집. 시원하고 담백한 국물이 일품인 속초 향토 국밥집."},
+
+  {id:5,name:"등대곳간",cat:"해산물",rating:4.8,rc:225,
+   hours:{월:"08:00~15:30",화:"08:00~15:30",수:"휴무",목:"08:00~15:30",금:"08:00~15:30",토:"08:00~15:30",일:"08:00~15:30"},
+   addr:"영랑해안길 109",
+   menus:[{n:"낙지볶음 (2인)",p:"32,000원"},{n:"낙지 해장국",p:"12,000원"},{n:"새우 튀김",p:"15,000원"}],
+   desc:"속초등대 해변 앞 오션뷰 맛집. 동해 절경을 바라보며 즐기는 낙지볶음이 일품."},
+
+  {id:6,name:"회가",cat:"해산물",rating:4.9,rc:368,
+   hours:{월:"11:00~22:30",화:"11:00~22:30",수:"휴무",목:"11:00~22:30",금:"11:00~22:30",토:"11:00~22:30",일:"11:00~22:30"},
+   addr:"번영로 43번길 18-2",
+   menus:[{n:"모둠 회",p:"시가 (합리적)"},{n:"물회",p:"15,000원~"},{n:"매운탕",p:"서비스 제공"}],
+   desc:"현지인 추천 가성비 횟집. 신선한 회와 푸짐한 양으로 평점 4.9."},
+
+  {id:7,name:"속초 황금물회",cat:"해산물",rating:5.0,rc:38,
+   hours:{월:"시장 내 운영",화:"시장 내 운영",수:"시장 내 운영",목:"시장 내 운영",금:"시장 내 운영",토:"시장 내 운영",일:"시장 내 운영"},
+   addr:"중앙동 473-17",
+   menus:[{n:"황금 물회",p:"15,000원~"},{n:"전복 물회",p:"20,000원"},{n:"해복 물회 (전복+해삼)",p:"25,000원"}],
+   desc:"속초중앙시장 내 평점 5.0의 물회 전문점. 신선한 생선과 달콤새콤한 육수가 특징."},
+
+  {id:8,name:"맛있는부자튀김",cat:"분식/시장",rating:5.0,rc:227,
+   hours:{월:"시장 내 운영",화:"시장 내 운영",수:"시장 내 운영",목:"시장 내 운영",금:"시장 내 운영",토:"시장 내 운영",일:"시장 내 운영"},
+   addr:"금호동 492",
+   menus:[{n:"홍게 라면",p:"13,000원"},{n:"오징어 순대",p:"8,000원"},{n:"왕새우 튀김",p:"6,000원"},{n:"모둠 튀김",p:"10,000원~"}],
+   desc:"속초중앙시장 입구의 평점 5.0 튀김집. 홍게 라면이 시그니처 메뉴."},
+
+  {id:9,name:"그리운보리밥",cat:"한식",rating:4.0,rc:768,
+   hours:{월:"08:00~15:30",화:"휴무",수:"08:00~15:30",목:"08:00~15:30",금:"08:00~15:30",토:"08:00~15:30",일:"08:00~15:30"},
+   addr:"법대로 34",
+   menus:[{n:"보리밥 정식 (1인)",p:"8,000원~10,000원"},{n:"된장찌개 정식",p:"9,000원"},{n:"청국장 정식",p:"9,000원"}],
+   desc:"채식·비건 친화적 보리밥 전문점. 버스터미널 근처 가성비 한식당."},
+
+  {id:10,name:"옥미정 산채정식",cat:"산채/두부",rating:4.5,rc:281,
+   hours:{월:"07:00~21:00",화:"07:00~21:00",수:"07:00~21:00",목:"07:00~21:00",금:"07:00~21:00",토:"07:00~21:00",일:"07:00~21:00"},
+   addr:"노학동 1011-42",
+   menus:[{n:"산채비빔밥",p:"11,000원"},{n:"황태구이 정식",p:"13,000원"},{n:"두부찌개",p:"9,000원"},{n:"감자전",p:"10,000원"}],
+   desc:"산채 반찬이 풍성한 건강한 한식 정식집. 두 분이 운영하는 정성 가득한 맛집."},
+
+  {id:11,name:"또만나식당",cat:"한식",rating:4.6,rc:214,
+   hours:{월:"08:00~15:00",화:"휴무",수:"휴무",목:"08:00~15:00",금:"08:00~15:00",토:"08:00~15:00",일:"08:00~15:00"},
+   addr:"수복로 250",
+   menus:[{n:"황태 해장국",p:"11,000원"},{n:"황태 얼큰국",p:"11,000원"},{n:"제육볶음",p:"13,000원"},{n:"메밀전",p:"9,000원"}],
+   desc:"황태 해장국으로 유명한 아침·점심 전문 식당. 일찍 마감되니 서두르세요!"},
+
+  {id:12,name:"니어앤디어 브런치카페",cat:"브런치",rating:4.8,rc:63,
+   hours:{월:"07:00~15:00",화:"07:00~15:00",수:"휴무",목:"07:00~15:00",금:"07:00~15:00",토:"07:00~15:00",일:"07:00~15:00"},
+   addr:"동명동 514-17",
+   menus:[{n:"디어 브런치 플레이트",p:"15,000원~"},{n:"크림 수프",p:"7,000원"},{n:"베이글 플레이트",p:"12,000원"},{n:"라떼",p:"6,500원"}],
+   desc:"속초 최고의 서양식 브런치 카페. 오전 7시부터 영업하며 영어 가능 친절한 스탭."},
+
+  {id:13,name:"88생선구이",cat:"해산물",rating:3.9,rc:4811,
+   hours:{월:"08:30~14:30/16:30~20:30",화:"08:30~14:30/16:30~20:30",수:"08:30~14:30/16:30~20:30",목:"08:30~14:30/16:30~20:30",금:"08:30~14:30/16:30~20:30",토:"08:30~14:30/16:30~20:30",일:"08:30~14:30/16:30~20:30"},
+   addr:"중앙부두길 71",
+   menus:[{n:"모둠 생선구이 (1인)",p:"15,000원~"},{n:"생선구이 정식",p:"15,000원~"}],
+   desc:"속초 중앙부두 앞 생선구이 전문점. 다양한 신선한 생선을 직접 구워 제공."},
+
+  {id:14,name:"완도회집",cat:"해산물",rating:4.3,rc:1113,
+   hours:{월:"09:00~13:00",화:"09:00~13:00",수:"09:00~13:00",목:"09:00~13:00",금:"09:00~13:00",토:"09:00~13:00",일:"09:00~13:00"},
+   addr:"먹거리 4길 21",
+   menus:[{n:"오징어 물회",p:"16,000원"},{n:"모둠 회",p:"시가"},{n:"매운탕",p:"10,000원~"}],
+   desc:"물회 맛집으로 소문난 속초 횟집. 신선한 오징어와 다양한 회를 저렴하게 즐길 수 있음."},
+
+  {id:15,name:"황부자튀김",cat:"분식/시장",rating:4.9,rc:1433,
+   hours:{월:"08:30~20:30",화:"휴무",수:"08:30~20:30",목:"08:30~20:30",금:"08:30~20:30",토:"08:30~20:30",일:"08:30~20:30"},
+   addr:"중앙로 147번길 16",
+   menus:[{n:"누룽지 오징어순대",p:"12,000원"},{n:"왕새우 튀김",p:"8,000원"},{n:"모둠 튀김",p:"10,000원~"}],
+   desc:"속초중앙시장 명물 튀김집. 바삭한 오징어순대와 각종 튀김이 일품."},
+
+  {id:16,name:"감나무집 (감자옹심이)",cat:"한식",rating:4.3,rc:1008,
+   hours:{월:"10:00~14:00",화:"10:00~14:00",수:"10:00~14:00",목:"휴무",금:"10:00~14:00",토:"10:00~14:00",일:"10:00~14:00"},
+   addr:"중앙시장로 110-8",
+   menus:[{n:"감자옹심이 (1인)",p:"9,000원"},{n:"감자전",p:"10,000원"}],
+   desc:"속초에서 가장 유명한 감자옹심이 전문점. 강원도 감자로 만든 쫄깃한 옹심이가 일품."},
+
+  {id:17,name:"황소식당",cat:"한식",rating:4.5,rc:10,
+   hours:{월:"09:00~16:30",화:"09:00~16:30",수:"09:00~16:30",목:"09:00~16:30",금:"09:00~16:30",토:"09:00~16:30",일:"09:00~16:30"},
+   addr:"중앙시장로 110-12",
+   menus:[{n:"메밀 칼국수",p:"8,000원"},{n:"제육볶음 정식",p:"9,000원"},{n:"떡만둣국",p:"8,000원"}],
+   desc:"속초 중앙시장 내 로컬 식당. 착한 가격에 정갈한 한식을 즐길 수 있는 곳."},
+
+  {id:18,name:"속초홍게수산",cat:"해산물",rating:4.2,rc:83,
+   hours:{월:"11:00~22:00",화:"11:00~22:00",수:"11:00~22:00",목:"11:00~22:00",금:"11:00~22:00",토:"11:00~22:00",일:"11:00~22:00"},
+   addr:"중앙동 488-89",
+   menus:[{n:"홍게 (200g)",p:"시가"},{n:"홍게 라면",p:"15,000원"},{n:"홍게찜",p:"시가"}],
+   desc:"속초중앙시장 내 홍게(붉은 대게) 전문 수산물 식당. 합리적인 가격의 홍게 포장·식사 모두 가능."},
+
+  {id:19,name:"신다신",cat:"분식/시장",rating:3.9,rc:1233,
+   hours:{월:"09:00~18:30",화:"휴무",수:"09:00~18:30",목:"09:00~18:30",금:"09:00~18:30",토:"09:00~18:30",일:"09:00~18:30"},
+   addr:"아바이마을길 22",
+   menus:[{n:"아바이 순대",p:"10,000원~"},{n:"함흥냉면",p:"12,000원"},{n:"오징어 순대",p:"12,000원"}],
+   desc:"아바이마을 내 북한식 음식 전문점. 함흥냉면과 아바이 순대가 대표 메뉴."},
+
+  {id:20,name:"북청 전통 아바이순대",cat:"분식/시장",rating:4.1,rc:262,
+   hours:{월:"09:00~21:00",화:"09:00~21:00",수:"09:00~21:00",목:"09:00~21:00",금:"09:00~21:00",토:"09:00~21:00",일:"09:00~21:00"},
+   addr:"청호동 903",
+   menus:[{n:"아바이 순대",p:"10,000원~"},{n:"오징어 순대",p:"12,000원"},{n:"홍게 라면",p:"13,000원"}],
+   desc:"아바이마을 순대 전문점. 루프탑에서 동해 뷰를 즐기며 먹는 아바이 순대."},
+
+  {id:21,name:"아바이 회국수",cat:"해산물",rating:4.4,rc:600,
+   hours:{월:"09:30~15:00/16:00~19:00",화:"휴무",수:"09:30~15:00/16:00~19:00",목:"09:30~15:00/16:00~19:00",금:"09:30~15:00/16:00~19:00",토:"09:30~15:00/16:00~19:00",일:"09:30~15:00/16:00~19:00"},
+   addr:"청호로 115-12",
+   menus:[{n:"회국수 (1인)",p:"9,000원~"},{n:"회덮밥",p:"12,000원"},{n:"모둠 물회",p:"16,000원"}],
+   desc:"아바이마을 앞 신선한 생선을 곁들인 회국수 전문점. 저렴하고 푸짐한 양으로 인기."},
+
+  {id:22,name:"등대생선구이",cat:"해산물",rating:4.6,rc:76,
+   hours:{월:"11:00~21:00",화:"11:00~21:00",수:"11:00~21:00",목:"11:00~21:00",금:"11:00~21:00",토:"11:00~21:00",일:"11:00~21:00"},
+   addr:"아바이마을길 4",
+   menus:[{n:"홍게 라면",p:"15,000원"},{n:"생선구이 정식",p:"15,000원"},{n:"냉면",p:"11,000원"}],
+   desc:"아바이마을 생선구이 전문점. 친절한 젊은 주인이 운영하는 인기 맛집."},
+
+  {id:23,name:"아마이홍게",cat:"해산물",rating:4.0,rc:190,
+   hours:{월:"09:00~20:00",화:"09:00~20:00",수:"휴무",목:"09:00~20:00",금:"09:00~20:00",토:"09:00~20:00",일:"09:00~20:00"},
+   addr:"청호동 922",
+   menus:[{n:"홍게살전",p:"10,000원"},{n:"홍게 칼국수",p:"8,000원"},{n:"홍게 라면",p:"8,000원"},{n:"홍게살 볶음 (1kg)",p:"10,000원"}],
+   desc:"아바이마을 홍게 전문점. 밀가루 없이 홍게살과 계란만으로 만드는 홍게살전이 명물."},
+
+  {id:24,name:"영금물회",cat:"해산물",rating:4.4,rc:441,
+   hours:{월:"10:00~18:00",화:"10:00~18:00",수:"10:00~18:00",목:"10:00~18:00",금:"10:00~18:00",토:"10:00~18:00",일:"10:00~18:00"},
+   addr:"영금정로 2길 11",
+   menus:[{n:"특 모둠 물회",p:"20,000원"},{n:"회덮밥",p:"12,000원"},{n:"오징어 순대",p:"20,000원"}],
+   desc:"27년 전통 물회 맛집. 영금정 앞 신선한 생선을 사용하는 물회 전문점."},
+
+  {id:25,name:"동명항 대게마을",cat:"해산물",rating:4.0,rc:198,
+   hours:{월:"10:00~22:00",화:"10:00~22:00",수:"10:00~22:00",목:"10:00~22:00",금:"10:00~23:00",토:"10:00~23:00",일:"10:00~22:00"},
+   addr:"영랑해안길 7",
+   menus:[{n:"대게찜 (1kg)",p:"시가"},{n:"킹크랩",p:"시가"},{n:"모둠 회",p:"시가"}],
+   desc:"동명항 앞 대게 전문 식당. 싱싱한 대게와 킹크랩을 즐길 수 있는 해산물 명가."},
+
+  {id:26,name:"동명항 생선숯불구이",cat:"해산물",rating:3.9,rc:1496,
+   hours:{월:"11:00~21:00",화:"11:00~21:00",수:"11:00~21:00",목:"11:00~21:00",금:"11:00~21:00",토:"10:30~21:00",일:"10:30~21:00"},
+   addr:"동명동 513-98",
+   menus:[{n:"생선 숯불구이 정식",p:"15,000원~"},{n:"모둠 구이",p:"20,000원~"},{n:"된장찌개",p:"서비스"}],
+   desc:"동명항 인근 숯불 생선구이 전문점. 화로 위에 신선한 생선을 직접 구워 먹는 전통 방식."},
+
+  {id:27,name:"대청마루",cat:"산채/두부",rating:4.0,rc:2569,
+   hours:{월:"07:00~22:00",화:"07:00~22:00",수:"07:00~22:00",목:"07:00~22:00",금:"07:00~22:00",토:"07:00~22:00",일:"07:00~22:00"},
+   addr:"광광로 430 노학동",
+   menus:[{n:"황태구이 정식",p:"14,000원"},{n:"순두부찌개",p:"10,000원"},{n:"비빔밥",p:"10,000원"}],
+   desc:"설악산 IC 근처 황태구이·두부 전문점. 속초 최고의 황태구이로 정평이 난 맛집."},
+
+  {id:28,name:"섭죽마을",cat:"해산물",rating:4.1,rc:1756,
+   hours:{월:"07:00~16:00",화:"07:00~16:00",수:"07:00~16:00",목:"07:00~16:00",금:"07:00~16:00",토:"07:00~16:00",일:"07:00~16:00"},
+   addr:"광광로 352 노학동",
+   menus:[{n:"섭죽 (홍합죽)",p:"10,000원"},{n:"섭 해장국",p:"11,000원"},{n:"섭칼국수",p:"10,000원"}],
+   desc:"동해 명물 '섭(홍합)'을 이용한 해장국·죽 전문점. 이른 아침부터 점심까지만 운영."},
+
+  {id:29,name:"권금성식당",cat:"산채/두부",rating:3.8,rc:53,
+   hours:{월:"08:30~20:30",화:"08:30~20:30",수:"08:30~20:30",목:"08:30~20:30",금:"08:30~20:30",토:"09:00~21:00",일:"08:30~20:30"},
+   addr:"설악동 146-1",
+   menus:[{n:"오징어파전",p:"15,000원"},{n:"메밀만두국",p:"10,000원"},{n:"오징어볶음",p:"15,000원"}],
+   desc:"설악산 입구 근처 한식당. 오징어파전과 메밀만두국이 대표 메뉴."},
+
+  {id:30,name:"구구식당",cat:"산채/두부",rating:4.1,rc:67,
+   hours:{월:"10:00~21:00",화:"10:00~21:00",수:"10:00~21:00",목:"10:00~21:00",금:"10:00~21:00",토:"08:30~21:00",일:"08:30~21:00"},
+   addr:"청봉로 87",
+   menus:[{n:"버섯두부전골",p:"12,000원"},{n:"산채비빔밥",p:"10,000원"},{n:"된장찌개",p:"9,000원"}],
+   desc:"설악동 캠핑장 근처 푸짐한 반찬으로 유명한 한식당. 등산 전후 식사에 제격."},
+
+  {id:31,name:"전주식당",cat:"한식",rating:3.6,rc:206,
+   hours:{월:"06:00~20:00",화:"06:00~20:00",수:"06:00~20:00",목:"06:00~20:00",금:"06:00~20:00",토:"06:00~20:00",일:"06:00~20:00"},
+   addr:"청봉로 191",
+   menus:[{n:"순두부찌개",p:"9,000원"},{n:"생선구이 정식",p:"12,000원"},{n:"비빔밥",p:"9,000원"}],
+   desc:"설악산 지구 식당. 새벽 6시부터 영업하는 등산객 전용 한식당."},
+
+  {id:32,name:"정이네",cat:"분식/시장",rating:4.6,rc:42,
+   hours:{월:"시장 내 운영",화:"시장 내 운영",수:"시장 내 운영",목:"시장 내 운영",금:"시장 내 운영",토:"시장 내 운영",일:"시장 내 운영"},
+   addr:"중앙시장로 6길",
+   menus:[{n:"오징어 순대",p:"8,000원"},{n:"탕수육",p:"12,000원"},{n:"감자전 (대)",p:"6,000원"},{n:"닭강정",p:"10,000원~"}],
+   desc:"속초중앙시장 인기 분식집. 주문 즉시 만들어주는 신선한 탕수육과 오징어순대."},
+
+  {id:33,name:"삼삼고로케",cat:"분식/시장",rating:5.0,rc:37,
+   hours:{월:"시장 내 운영",화:"시장 내 운영",수:"시장 내 운영",목:"시장 내 운영",금:"시장 내 운영",토:"시장 내 운영",일:"시장 내 운영"},
+   addr:"중앙시장로 6길 28",
+   menus:[{n:"홍게 고로케",p:"2,500원"},{n:"명란 크림 고로케",p:"2,500원"},{n:"팥 고로케",p:"2,000원"},{n:"6종 세트",p:"13,000원"}],
+   desc:"속초중앙시장 평점 5.0 고로케집. 홍게·명란 크림 등 속초 특색 있는 고로케 6종."},
+
+  {id:34,name:"크랩시티 속초점",cat:"해산물",rating:4.9,rc:17,
+   hours:{월:"10:00~20:00",화:"10:00~20:00",수:"10:00~20:00",목:"10:00~20:00",금:"10:00~21:00",토:"09:00~21:00",일:"10:00~21:00"},
+   addr:"중앙동 474-19",
+   menus:[{n:"홍게찜 (소)",p:"시가"},{n:"킹크랩 (100g)",p:"시가"},{n:"게볶음밥",p:"서비스"}],
+   desc:"속초중앙시장 신규 오픈 게 전문 식당. 신선하게 손질된 게 요리와 서비스 게볶음밥."},
+
+  {id:35,name:"진세이로무시",cat:"해산물",rating:4.9,rc:122,
+   hours:{월:"미확인",화:"미확인",수:"미확인",목:"미확인",금:"미확인",토:"미확인",일:"미확인"},
+   addr:"선사로 2길 13",
+   menus:[{n:"홍게장 간장게장 정식 (1인)",p:"22,000원"},{n:"홍게 된장찌개 세트",p:"시가"},{n:"돌솥밥",p:"포함"}],
+   desc:"평점 4.9의 홍게장 전문점. 20종 이상 반찬과 함께 즐기는 홍게 가성비 맛집."},
+
+  {id:36,name:"나룻배식당",cat:"해산물",rating:3.3,rc:299,
+   hours:{월:"08:00~20:00",화:"08:00~20:00",수:"08:00~20:00",목:"08:00~20:00",금:"08:00~20:00",토:"08:00~20:00",일:"08:00~20:00"},
+   addr:"청호동 867",
+   menus:[{n:"게 라면",p:"10,000원"},{n:"냉면",p:"10,000원"},{n:"생선구이 정식",p:"12,000원"}],
+   desc:"아바이마을 해변가 식당. 바다 뷰를 즐기며 가성비 있는 한식을 즐길 수 있음."},
+
+  {id:37,name:"아바이 옛날식당",cat:"분식/시장",rating:4.0,rc:179,
+   hours:{월:"08:00~22:00",화:"08:00~22:00",수:"08:00~22:00",목:"08:00~22:00",금:"08:00~22:00",토:"09:30~20:30",일:"09:30~20:30"},
+   addr:"청호동 870",
+   menus:[{n:"오징어 순대",p:"12,000원"},{n:"성게 미역국",p:"13,000원"},{n:"홍게 라면",p:"시가"},{n:"회비빔밥",p:"12,000원"}],
+   desc:"아바이마을 오래된 맛집. 성게 미역국, 오징어 순대 등 북한식 향토 음식 전문."},
+];
+
+let curFilter="전체";
+
+function isOpen(hours){
+  const days=["일","월","화","수","목","금","토"];
+  const day=days[new Date().getDay()];
+  const h=hours[day];
+  if(!h||h==="휴무"||h.includes("운영")||h==="미확인") return h&&h.includes("운영")?true:false;
+  const now=new Date();
+  const mins=now.getHours()*60+now.getMinutes();
+  const parts=h.split("/");
+  for(const p of parts){
+    const [s,e]=p.split("~").map(t=>{const[hh,mm]=t.trim().split(":").map(Number);return hh*60+(mm||0);});
+    if(mins>=s&&mins<=e) return true;
+  }
+  return false;
+}
+
+function getCatClass(cat){return "cat-"+cat.replace("/","\\/")}
+
+function setFilter(cat){
+  curFilter=cat;
+  document.querySelectorAll(".filter-btn").forEach(b=>b.classList.toggle("active",b.dataset.cat===cat));
+  renderCards();
+}
+
+function getFiltered(){
+  const q=document.getElementById("searchInput").value.toLowerCase();
+  return R.filter(r=>{
+    const cm=curFilter==="전체"||r.cat===curFilter;
+    const tm=!q||r.name.toLowerCase().includes(q)||r.menus.some(m=>m.n.includes(q));
+    return cm&&tm;
+  });
+}
+
+function renderCards(){
+  const filtered=getFiltered();
+  document.getElementById("countBar").textContent=`총 ${filtered.length}개 식당`;
+  const g=document.getElementById("grid");
+  if(!filtered.length){g.innerHTML=`<div class="no-result">😢 검색 결과가 없어요.</div>`;return;}
+  g.innerHTML=filtered.map(r=>{
+    const op=isOpen(r.hours);
+    const catClass=getCatClass(r.cat);
+    const prev=r.menus.slice(0,2).map(m=>`<div class="menu-item"><span class="menu-name">${m.n}</span><span class="menu-price">${m.p}</span></div>`).join("");
+    const badgeCat=r.cat.replace("/","\\/");
+    return `<div class="card cat-${catClass.replace("cat-","")}" onclick="openModal(${r.id})">
+      <div class="card-top"></div>
+      <div class="card-header">
+        <span class="cat-badge badge-${badgeCat}">${r.cat}</span>
+        <div class="card-name">${r.name}</div>
+      </div>
+      <div class="card-body">
+        <div class="rating">⭐ ${r.rating} <span>(${r.rc.toLocaleString()})</span></div>
+        <div class="hours"><div class="dot ${op?"dot-open":"dot-closed"}"></div><span>${op?"영업 중":"영업 종료"}</span></div>
+        <div class="menu-list">${prev}</div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function openModal(id){
+  const r=R.find(x=>x.id===id);
+  if(!r)return;
+  const op=isOpen(r.hours);
+  const days=["일","월","화","수","목","금","토"];
+  const today=days[new Date().getDay()];
+  const hoursHTML=Object.entries(r.hours).map(([d,t])=>`
+    <div class="modal-hour-row" style="${d===today?"background:#dce8f5;font-weight:700":""}">
+      <span class="day">${d}요일${d===today?" 📍":""}</span>
+      <span class="time" style="${t==="휴무"?"color:#ef5350":""}">${t}</span>
+    </div>`).join("");
+  const menuHTML=r.menus.map(m=>`
+    <div class="modal-menu-item">
+      <span class="modal-menu-name">${m.n}</span>
+      <span class="modal-menu-price">${m.p}</span>
+    </div>`).join("");
+  document.getElementById("modalContent").innerHTML=`
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+      <div class="modal-name">${r.name}</div>
+      <span class="cat-badge badge-${r.cat.replace("/","\\/")}}">${r.cat}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <span style="font-size:0.82rem;color:#5b8db8">⭐ ${r.rating} (${r.rc.toLocaleString()}명)</span>
+      <span style="font-size:0.8rem;font-weight:700;color:${op?"#0093b5":"#ef5350"}">● ${op?"현재 영업 중":"현재 영업 종료"}</span>
+    </div>
+    <div style="font-size:0.78rem;color:#5b8db8;margin-bottom:12px">📍 속초시 ${r.addr}</div>
+    <div style="font-size:0.82rem;color:#1a3a5c;background:#f0f7ff;padding:10px 12px;border-radius:10px;line-height:1.6">${r.desc}</div>
+    <div class="modal-section">🕐 운영시간</div>
+    <div class="modal-hours-list">${hoursHTML}</div>
+    <div class="modal-section">🍴 메뉴 &amp; 가격</div>
+    <div class="modal-menu-list">${menuHTML}</div>`;
+  document.getElementById("modalBg").classList.add("open");
+}
+
+function closeModal(e){if(e.target===document.getElementById("modalBg"))closeModalDirect();}
+function closeModalDirect(){document.getElementById("modalBg").classList.remove("open");}
+
+renderCards();
+</script>
+</body>
+</html>
